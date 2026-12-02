@@ -24,6 +24,7 @@ from services.data_service import MonitoringState
 from cloud.lambda_function import lambda_handler
 from components.dashboard_components import (
     get_custom_css,
+    get_theme,
     render_header,
     render_vital_cards,
     render_alert_banner,
@@ -35,6 +36,22 @@ from components.dashboard_components import (
     THEME_GREEN,
 )
 
+SCENARIO_DESCRIPTIONS = {
+    "AUTO_REALTIME": "Cycles smoothly from normal resting vitals through elevated HR warning, critical alert, and recovery as you step.",
+    "NORMAL_RESTING": "Maintains steady resting vitals (HR 64–88 BPM, BP ~118/78, SpO₂ ~98.5%) inside NORMAL bounds.",
+    "WALKING": "Simulates light walking activity (HR ~95 BPM, BP ~125/81) normalized under Walking context.",
+    "EXERCISE": "Simulates cardio workout (~140 BPM). Activity normalization keeps status NORMAL without false alarms.",
+    "HR_BRADYCARDIA": "Drops resting Heart Rate (~44 BPM) to demonstrate a WARNING bradycardia alert.",
+    "HR_ELEVATED": "Raises resting Heart Rate (~108 BPM) to demonstrate a WARNING tachycardia alert.",
+    "HR_CRITICAL": "Raises resting Heart Rate (~168 BPM) to trigger a HIGH critical tachycardia alert.",
+    "UNUSUAL_BP_STAGE1": "Simulates Stage 1 Hypertension (~136/88 mmHg) triggering a WARNING alert.",
+    "UNUSUAL_BP_STAGE2": "Simulates Stage 2 Hypertensive Crisis (~168/104 mmHg) triggering a HIGH critical alert.",
+    "UNUSUAL_SPO2": "Drops oxygen saturation (~87.5%) to trigger a HIGH critical hypoxia alert.",
+    "MULTIPLE_ANOMALIES": "Triggers multi-parameter crisis (high HR, high BP, low SpO₂, fever) simultaneously.",
+    "SUDDEN_SPIKE": "Injects an abrupt +40 BPM single-step jump to test temporal delta spike detection.",
+    "INVALID_DATA": "Injects impossible/missing sensor values to verify payload integrity validation.",
+}
+
 # -----------------------------------------------------------------------------
 # PAGE CONFIGURATION
 # -----------------------------------------------------------------------------
@@ -45,8 +62,14 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Inject custom CSS
-st.markdown(get_custom_css(), unsafe_allow_html=True)
+if "theme_mode" not in st.session_state:
+    st.session_state.theme_mode = "dark"
+
+active_theme_mode = st.session_state.theme_mode
+active_theme = get_theme(active_theme_mode)
+
+# Inject custom CSS for active theme (Dark or High Contrast)
+st.markdown(get_custom_css(active_theme_mode), unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
 # SESSION STATE INITIALIZATION
@@ -106,13 +129,24 @@ def reset_simulation() -> None:
 # SIDEBAR CONTROLS
 # -----------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("""
-    <div style="padding: 10px 0 16px 0;">
-        <h2 style="color: #00D2BE; margin: 0; font-size: 1.6rem; letter-spacing: -0.02em;">🫀 VitalSync</h2>
-        <span style="font-size: 0.8rem; color: #94A3B8;">Real-Time Health Stream Processing</span>
+    st.markdown(f"""
+    <div style="padding: 10px 0 12px 0;">
+        <h2 style="color: {active_theme["teal"]}; margin: 0; font-size: 1.6rem; letter-spacing: -0.02em;">🫀 VitalSync</h2>
+        <span style="font-size: 0.8rem; color: {active_theme["text_muted"]};">Real-Time Health Stream Processing</span>
     </div>
     """, unsafe_allow_html=True)
 
+    st.markdown("### 🎨 Display Mode")
+    st.radio(
+        "Theme",
+        options=["dark", "contrast"],
+        format_func=lambda m: "🌙 Dark Mode (Default)" if m == "dark" else "◐ High Contrast Mode",
+        key="theme_mode",
+        horizontal=True,
+        help="Switch between Dark Navy and WCAG-friendly High Contrast colors",
+    )
+
+    st.markdown("---")
     st.markdown("### 🎮 Simulation Controls")
 
     col_btn1, col_btn2 = st.columns(2)
@@ -182,6 +216,13 @@ with st.sidebar:
     if selected_scenario != st.session_state.current_scenario_key:
         st.session_state.current_scenario_key = selected_scenario
         step_simulation()
+
+    scenario_hint = SCENARIO_DESCRIPTIONS.get(selected_scenario, "")
+    if scenario_hint:
+        st.markdown(
+            f'<div class="helper-box"><b>What this tests:</b> {scenario_hint}</div>',
+            unsafe_allow_html=True,
+        )
 
     st.markdown("---")
     st.markdown("### 🎛️ Manual Vital Override (Drag & Test Any Value)")
@@ -265,12 +306,14 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### ☁️ Streaming Status")
+    sidebar_stats = st.session_state.monitoring_state.get_summary_statistics()
     st.markdown(
-        """
-        <div style="background: rgba(0, 210, 190, 0.08); border-left: 3px solid #00D2BE; padding: 10px; border-radius: 6px; font-size: 0.78rem;">
+        f"""
+        <div class="helper-box">
             <b>Local Stream Abstraction:</b> Active<br>
             <b>Target Topic:</b> <code>health-events</code><br>
-            <b>Cloud Backend (Kafka & Lambda):</b> Phase 2 Roadmap
+            <b>Readings / Alerts:</b> {sidebar_stats["total_generated"]} / {sidebar_stats["total_flagged"]}<br>
+            <b>Cloud Backend (Kafka &amp; Lambda):</b> Phase 2 Roadmap
         </div>
         """,
         unsafe_allow_html=True
@@ -285,7 +328,31 @@ latest_reading = state.latest_reading or {}
 latest_eval = state.latest_evaluation or {}
 
 # Top Brand & Status Banner
-render_header(latest_reading, latest_eval)
+render_header(latest_reading, latest_eval, theme_mode=active_theme_mode)
+
+with st.expander("ℹ️ How to Use VitalSync & Clinical Reference Ranges", expanded=False):
+    guide_c1, guide_c2, guide_c3 = st.columns(3)
+    with guide_c1:
+        st.markdown(
+            "**1. Stream & Step Controls**\n"
+            "- Click **▶ Start Live** for continuous telemetry updates.\n"
+            "- Click **⏩ Step (+1)** to advance one reading at a time.\n"
+            "- Click **🔄 Reset All Data** to clear history and return to baseline."
+        )
+    with guide_c2:
+        st.markdown(
+            "**2. Test Anomalies & Overrides**\n"
+            "- Pick any preset in **Inject Scenario** (including Exercise context).\n"
+            "- Enable **Manual Sliders** to test custom vitals instantly.\n"
+            "- Tune thresholds live under **Configurable Detection Thresholds**."
+        )
+    with guide_c3:
+        st.markdown(
+            "**3. Reference Ranges & Severity**\n"
+            "- **NORMAL:** HR 60–100 BPM · BP <130/85 · SpO₂ ≥95% · Temp 36.1–37.5°C\n"
+            "- **WARNING:** Mild deviation or early elevation\n"
+            "- **HIGH:** Critical reading, composite crisis, or 3+ sustained alerts"
+        )
 
 # Main Navigation Tabs
 tab_live, tab_alerts, tab_history, tab_architecture = st.tabs([
@@ -300,10 +367,10 @@ tab_live, tab_alerts, tab_history, tab_architecture = st.tabs([
 # =============================================================================
 with tab_live:
     # Vital KPI Cards
-    render_vital_cards(latest_reading, latest_eval)
+    render_vital_cards(latest_reading, latest_eval, theme_mode=active_theme_mode)
 
     # Active Alert / Status Explanation Banner
-    render_alert_banner(latest_eval)
+    render_alert_banner(latest_eval, theme_mode=active_theme_mode)
 
     # Historical DataFrame for Charts
     df_readings = state.get_readings_dataframe()
@@ -318,11 +385,12 @@ with tab_live:
             y_col="heart_rate",
             title="Heart Rate (BPM)",
             y_label="BPM",
-            line_color=THEME_TEAL,
+            line_color=active_theme["teal"],
             threshold_warn=float(curr_thresh["hr_resting_max_warn"]),
             threshold_crit=float(curr_thresh["hr_resting_max_crit"]),
             threshold_label_warn="Resting Max",
-            threshold_label_crit="Critical Max"
+            threshold_label_crit="Critical Max",
+            theme_mode=active_theme_mode,
         )
         st.plotly_chart(fig_hr, use_container_width=True)
 
@@ -334,12 +402,13 @@ with tab_live:
             y_label="mmHg",
             line_color="#E879F9",
             secondary_col="diastolic_bp",
-            secondary_color=THEME_CYAN,
+            secondary_color=active_theme["cyan"],
             secondary_label="Diastolic",
             threshold_warn=float(curr_thresh["bp_systolic_warn"]),
             threshold_crit=float(curr_thresh["bp_systolic_crit"]),
             threshold_label_warn="Systolic Warn",
-            threshold_label_crit="Stage 2 Crisis"
+            threshold_label_crit="Stage 2 Crisis",
+            theme_mode=active_theme_mode,
         )
         st.plotly_chart(fig_bp, use_container_width=True)
 
@@ -351,11 +420,12 @@ with tab_live:
             y_col="spo2",
             title="Oxygen Saturation (SpO2)",
             y_label="%",
-            line_color=THEME_GREEN,
+            line_color=active_theme["green"],
             threshold_warn=float(curr_thresh["spo2_warn"]),
             threshold_crit=float(curr_thresh["spo2_crit"]),
             threshold_label_warn="Mild Hypoxia",
-            threshold_label_crit="Critical Hypoxia"
+            threshold_label_crit="Critical Hypoxia",
+            theme_mode=active_theme_mode,
         )
         st.plotly_chart(fig_spo2, use_container_width=True)
 
@@ -369,7 +439,8 @@ with tab_live:
             threshold_warn=float(curr_thresh["temp_fever_warn"]),
             threshold_crit=float(curr_thresh["temp_fever_crit"]),
             threshold_label_warn="Fever",
-            threshold_label_crit="High Fever"
+            threshold_label_crit="High Fever",
+            theme_mode=active_theme_mode,
         )
         st.plotly_chart(fig_temp, use_container_width=True)
 
@@ -396,24 +467,42 @@ with tab_alerts:
     if df_alerts.empty:
         st.info("No anomalies flagged yet. System operating normally, or trigger a scenario from the sidebar to demonstrate detection rules.")
     else:
-        # Style and render alert table
-        st.dataframe(
-            df_alerts[[
-                "sequence", "timestamp", "severity", "parameter",
-                "value", "reason", "status", "activity"
-            ]],
-            column_config={
-                "sequence": st.column_config.NumberColumn("#", width="small"),
-                "timestamp": st.column_config.TextColumn("Timestamp", width="medium"),
-                "severity": st.column_config.TextColumn("Severity", width="small"),
-                "parameter": st.column_config.TextColumn("Parameter Involved", width="medium"),
-                "value": st.column_config.TextColumn("Trigger Value", width="small"),
-                "reason": st.column_config.TextColumn("Detection Reason & Clinical Context", width="large"),
-                "status": st.column_config.TextColumn("Status", width="medium"),
-                "activity": st.column_config.TextColumn("Activity", width="small"),
-            },
-            width="stretch",
-            hide_index=True
+        severity_filter = st.radio(
+            "Filter by Severity",
+            options=["ALL", "HIGH", "WARNING"],
+            horizontal=True,
+            key="alert_severity_filter",
+        )
+        filtered_alerts = df_alerts if severity_filter == "ALL" else df_alerts[df_alerts["severity"] == severity_filter]
+
+        if filtered_alerts.empty:
+            st.info(f"No {severity_filter} alerts recorded yet.")
+        else:
+            st.dataframe(
+                filtered_alerts[[
+                    "sequence", "timestamp", "severity", "parameter",
+                    "value", "reason", "status", "activity"
+                ]],
+                column_config={
+                    "sequence": st.column_config.NumberColumn("#", width="small"),
+                    "timestamp": st.column_config.TextColumn("Timestamp", width="medium"),
+                    "severity": st.column_config.TextColumn("Severity", width="small"),
+                    "parameter": st.column_config.TextColumn("Parameter Involved", width="medium"),
+                    "value": st.column_config.TextColumn("Trigger Value", width="small"),
+                    "reason": st.column_config.TextColumn("Detection Reason & Clinical Context", width="large"),
+                    "status": st.column_config.TextColumn("Status", width="medium"),
+                    "activity": st.column_config.TextColumn("Activity", width="small"),
+                },
+                width="stretch",
+                hide_index=True
+            )
+
+        alerts_csv = filtered_alerts.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label="📥 Download Alerts Log as CSV",
+            data=alerts_csv,
+            file_name=f"vitalsync_alerts_{int(time.time())}.csv",
+            mime="text/csv",
         )
 
 
@@ -427,6 +516,14 @@ with tab_history:
     if df_history.empty:
         st.info("No readings recorded yet.")
     else:
+        col_h1, col_h2, col_h3 = st.columns(3)
+        with col_h1:
+            st.metric("Sliding Buffer Usage", f"{len(df_history)} / {state.max_history}")
+        with col_h2:
+            st.metric("Active Device", str(latest_reading.get("device_id", "FIT-101")))
+        with col_h3:
+            st.metric("Latest Reading Time", str(latest_reading.get("timestamp", "N/A")).split()[-1])
+
         st.dataframe(
             df_history[[
                 "sequence_number", "timestamp", "heart_rate", "systolic_bp",

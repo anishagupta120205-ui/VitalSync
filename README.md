@@ -4,7 +4,7 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.32+-FF4B4B)
 ![Plotly](https://img.shields.io/badge/Plotly-5.18+-teal)
 ![Architecture](https://img.shields.io/badge/Architecture-Event--Driven%20%2F%20Cloud--Ready-00D2BE)
-![Tests](https://img.shields.io/badge/Tests-21%20Passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-22%20Passing-brightgreen)
 
 > **B.Tech Computer Science & Engineering Capstone Project**  
 > *Domain: HealthTech, Internet of Medical Things (IoMT), Real-Time Distributed Streaming, Cloud Computing*
@@ -123,7 +123,7 @@ flowchart TD
 | **Plotly** | Dark-mode interactive time-series graphs with threshold lines | >=5.18.0 |
 | **Pandas** | Time-series data manipulation and tabular analysis | >=2.1.0 |
 | **NumPy** | Numerical calculations and baseline array operations | >=1.24.0 |
-| **Unittest / Pytest** | Automated test suite (21 test cases) | Built-in / >=7.4.0 |
+| **Unittest / Pytest** | Automated test suite (22 test cases) | Built-in / >=7.4.0 |
 | **kafka-python** | Phase 2 Apache Kafka producer & consumer client | >=2.0.2 |
 | **boto3** | Phase 2 AWS SDK for Lambda, SNS, and DynamoDB integration | >=1.34.0 |
 
@@ -153,7 +153,7 @@ VitalSync processes physiological telemetry through an end-to-end, event-driven 
 - **Live & Stepwise Simulation:** Run continuous real-time telemetry streams (`▶ Start Live`), advance single readings (`⏩ Step (+1)`), or switch between 14 clinical and activity scenarios on the fly.
 - **Manual Vital Overrides & Runtime Threshold Tuning:** Adjust Heart Rate, Blood Pressure, SpO₂, Temperature, and alert thresholds directly from the sidebar to verify detection behavior immediately.
 - **Context-Aware 6-Stage Detection:** Prevents false positives during physical exertion while catching single-parameter crises, sudden deltas, multi-parameter distress, and sustained anomalies.
-- **Interactive Telemetry Dashboard:** Color-coded KPI cards, dynamic Plotly charts with threshold overlays, filterable alert history, and one-click CSV export.
+- **Interactive Telemetry Dashboard & Accessibility Themes:** Switch between **Dark Mode** and **High Contrast Mode**, view color-coded KPI cards, dynamic Plotly charts with threshold overlays, quick-start guidance, severity-filtered alert history, and CSV exports for readings and alerts.
 - **Cloud-Ready Phase 2 Pipeline:** Includes Docker Compose (`KRaft` Kafka + Kafka UI), standalone producer/consumer scripts, and an AWS Lambda handler with mock/live SNS & DynamoDB support.
 
 ### Project Modules
@@ -168,7 +168,7 @@ VitalSync processes physiological telemetry through an end-to-end, event-driven 
 | `cloud/kafka_producer.py` & `cloud/kafka_consumer.py` | Phase 2 Kafka producer and consumer scripts for streaming `health-events`. |
 | `cloud/lambda_function.py` | Serverless AWS Lambda handler (`lambda_handler`) supporting Kafka Event Source Mapping, SNS, and DynamoDB. |
 | `cloud/docker-compose.yml` & `cloud/deploy_cloud.md` | Local Dockerized Apache Kafka setup and AWS deployment documentation. |
-| `tests/` (`test_detection.py`, `test_services.py`, `test_cloud.py`, `test_app.py`) | 21 automated unit and UI/integration tests covering rules, simulator, state buffers, cloud handlers, and Streamlit dashboard. |
+| `tests/` (`test_detection.py`, `test_services.py`, `test_cloud.py`, `test_app.py`) | 22 automated unit and UI/integration tests covering rules, simulator, state buffers, cloud handlers, and Streamlit dashboard themes. |
 | `.github/workflows/ci.yml` | GitHub Actions workflow running `unittest` and `pytest` on Python 3.10–3.12. |
 | `docs/` (`architecture.md`, `project_overview.md`) | Technical architecture specification and academic defense guide. |
 
@@ -271,7 +271,7 @@ VitalSync/
 │       └── ci.yml                 # Automated CI test workflow
 ├── tests/
 │   ├── __init__.py
-│   ├── test_app.py                # 3 Streamlit UI integration tests
+│   ├── test_app.py                # 4 Streamlit UI & theme integration tests
 │   ├── test_detection.py          # 11 Unit tests for detection rules
 │   ├── test_services.py           # 3 Integration tests for simulator & buffers
 │   └── test_cloud.py              # 4 Phase 2 tests for Kafka & AWS Lambda
