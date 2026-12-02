@@ -118,20 +118,20 @@ with st.sidebar:
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
         if st.session_state.is_simulating:
-            if st.button("⏸ Pause", use_container_width=True, type="secondary"):
+            if st.button("⏸ Pause", width="stretch", type="secondary"):
                 st.session_state.is_simulating = False
                 st.rerun()
         else:
-            if st.button("▶ Start Live", use_container_width=True, type="primary"):
+            if st.button("▶ Start Live", width="stretch", type="primary"):
                 st.session_state.is_simulating = True
                 st.rerun()
 
     with col_btn2:
-        if st.button("⏩ Step (+1)", use_container_width=True, help="Generate a single simulated reading"):
+        if st.button("⏩ Step (+1)", width="stretch", help="Generate a single simulated reading"):
             step_simulation()
             st.rerun()
 
-    if st.button("🔄 Reset All Data", use_container_width=True, help="Clear history and reset baseline"):
+    if st.button("🔄 Reset All Data", width="stretch", help="Clear history and reset baseline"):
         reset_simulation()
         st.rerun()
 
@@ -211,7 +211,7 @@ with st.sidebar:
         manual_temp = st.slider("Body Temp (°C)", min_value=34.0, max_value=41.5, value=max(34.0, min(41.5, safe_temp)), step=0.1)
         manual_activity = st.radio("Activity Context", ["Resting", "Walking", "Exercise"], horizontal=True)
 
-        if st.button("⚡ Apply Manual Values", type="primary", use_container_width=True):
+        if st.button("⚡ Apply Manual Values", type="primary", width="stretch"):
             custom_reading = {
                 "device_id": "FIT-101",
                 "sequence_number": state_obj.total_readings_generated + 1,
@@ -412,7 +412,7 @@ with tab_alerts:
                 "status": st.column_config.TextColumn("Status", width="medium"),
                 "activity": st.column_config.TextColumn("Activity", width="small"),
             },
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -432,7 +432,7 @@ with tab_history:
                 "sequence_number", "timestamp", "heart_rate", "systolic_bp",
                 "diastolic_bp", "spo2", "temperature", "activity", "severity", "scenario"
             ]].iloc[::-1],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -466,7 +466,7 @@ with tab_architecture:
     with col_arch2:
         st.markdown("#### ⚡ Test AWS Lambda Handler Live (Mock ESM)")
         st.caption("Simulates AWS MSK triggering `cloud/lambda_function.py` with base64-encoded Kafka records.")
-        if st.button("🚀 Invoke AWS Lambda Handler on Current Reading", type="primary", use_container_width=True):
+        if st.button("🚀 Invoke AWS Lambda Handler on Current Reading", type="primary", width="stretch"):
             envelope = state.stream_publisher.last_published_payload or state.stream_publisher.publish_event(latest_reading)
             encoded_val = base64.b64encode(json.dumps(envelope).encode("utf-8")).decode("utf-8")
             mock_esm_event = {
