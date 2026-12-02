@@ -118,16 +118,62 @@ flowchart TD
 
 | Technology | Purpose | Version |
 |---|---|---|
-| **Python** | Application core, simulator, and rule engine | 3.10+ (Tested through 3.14) |
+| **Python** | Application core, simulator, and rule engine | 3.10+ (Tested on 3.9–3.14) |
 | **Streamlit** | Reactive web dashboard and control panel | >=1.32.0 |
 | **Plotly** | Dark-mode interactive time-series graphs with threshold lines | >=5.18.0 |
 | **Pandas** | Time-series data manipulation and tabular analysis | >=2.1.0 |
 | **NumPy** | Numerical calculations and baseline array operations | >=1.24.0 |
-| **Unittest / Pytest** | Automated test suite (14 test cases) | Built-in / >=7.4.0 |
+| **Unittest / Pytest** | Automated test suite (18 test cases) | Built-in / >=7.4.0 |
+| **kafka-python** | Phase 2 Apache Kafka producer & consumer client | >=2.0.2 |
+| **boto3** | Phase 2 AWS SDK for Lambda, SNS, and DynamoDB integration | >=1.34.0 |
 
 ---
 
-## 6. Anomaly Detection Engine
+## 6. Project Workflow
+
+VitalSync processes physiological telemetry through an end-to-end, event-driven workflow:
+
+1. **Telemetry Generation / Input (`simulator/health_generator.py` & `app.py`):**
+   - `HealthDataSimulator` maintains physiological inertia for device `FIT-101` and generates readings across 14 scenario modes (including `AUTO_REALTIME`, exercise, bradycardia, tachycardia, hypertension, hypoxia, sudden spikes, and invalid sensor glitches), or accepts manual vital overrides from the sidebar.
+2. **Event Packaging (`services/data_service.py`):**
+   - `StreamEventPublisher` wraps each reading into a standardized JSON envelope targeting Kafka topic `health-events` with `device_id` as the partition key and AWS Lambda cloud metadata.
+3. **Context-Aware Anomaly Detection (`detection/detection_rules.py`):**
+   - `AnomalyDetector.evaluate_reading()` executes a 6-stage pipeline: hardware/payload validation, physical activity normalization, single-parameter thresholds, temporal delta spike checks, multi-parameter correlation, and 3-step persistence escalation.
+4. **State Buffering & Triage (`services/data_service.py`):**
+   - `MonitoringState` appends readings into a bounded sliding window buffer, updates aggregate KPI metrics, and logs `WARNING` / `HIGH` events in the alert feed.
+5. **Interactive Visualization & Cloud Dispatch (`app.py`, `components/`, `cloud/`):**
+   - `dashboard_components.py` renders dark-mode KPI cards, clinical alert banners, and 4 Plotly time-series charts with CSV export.
+   - In the **Kafka & Cloud Architecture** tab (or standalone Phase 2 pipeline), `cloud/kafka_producer.py`, `cloud/kafka_consumer.py`, and `cloud/lambda_function.py` demonstrate event-source mapping, SNS alert formatting, and DynamoDB persistence.
+
+---
+
+## 7. Features and Modules
+
+### Core Features
+- **Live & Stepwise Simulation:** Run continuous real-time telemetry streams (`▶ Start Live`), advance single readings (`⏩ Step (+1)`), or switch between 14 clinical and activity scenarios on the fly.
+- **Manual Vital Overrides & Runtime Threshold Tuning:** Adjust Heart Rate, Blood Pressure, SpO₂, Temperature, and alert thresholds directly from the sidebar to verify detection behavior immediately.
+- **Context-Aware 6-Stage Detection:** Prevents false positives during physical exertion while catching single-parameter crises, sudden deltas, multi-parameter distress, and sustained anomalies.
+- **Interactive Telemetry Dashboard:** Color-coded KPI cards, dynamic Plotly charts with threshold overlays, filterable alert history, and one-click CSV export.
+- **Cloud-Ready Phase 2 Pipeline:** Includes Docker Compose (`KRaft` Kafka + Kafka UI), standalone producer/consumer scripts, and an AWS Lambda handler with mock/live SNS & DynamoDB support.
+
+### Project Modules
+
+| Module / File | Responsibility |
+|---|---|
+| `app.py` | Main Streamlit web application, sidebar controls, tab layout, and interactive state orchestration. |
+| `simulator/health_generator.py` | `HealthDataSimulator` generating continuous physiological drift and 14 preset scenarios. |
+| `detection/detection_rules.py` | `AnomalyDetector` implementing the 6-stage context-aware anomaly detection pipeline. |
+| `services/data_service.py` | `MonitoringState` sliding buffer, session metrics, CSV export helpers, and `StreamEventPublisher`. |
+| `components/dashboard_components.py` | Custom dark-navy theme CSS, KPI metric cards, alert banners, and Plotly time-series chart builders. |
+| `cloud/kafka_producer.py` & `cloud/kafka_consumer.py` | Phase 2 Kafka producer and consumer scripts for streaming `health-events`. |
+| `cloud/lambda_function.py` | Serverless AWS Lambda handler (`lambda_handler`) supporting Kafka Event Source Mapping, SNS, and DynamoDB. |
+| `cloud/docker-compose.yml` & `cloud/deploy_cloud.md` | Local Dockerized Apache Kafka setup and AWS deployment documentation. |
+| `tests/` (`test_detection.py`, `test_services.py`, `test_cloud.py`) | 18 automated unit and integration tests covering rules, simulator, state buffers, and cloud handlers. |
+| `docs/` (`architecture.md`, `project_overview.md`) | Technical architecture specification and academic defense guide. |
+
+---
+
+## 8. Anomaly Detection Engine
 
 The detection engine (`detection/detection_rules.py`) evaluates incoming readings through a 6-stage pipeline:
 
@@ -144,7 +190,7 @@ The detection engine (`detection/detection_rules.py`) evaluates incoming reading
 
 ---
 
-## 7. Simulation Scenarios
+## 9. Simulation Scenarios
 
 The simulator includes preset scenarios selectable from the sidebar:
 
@@ -165,7 +211,7 @@ The simulator includes preset scenarios selectable from the sidebar:
 
 ---
 
-## 8. Sample Kafka Payload (Topic: `health-events`)
+## 10. Sample Kafka Payload (Topic: `health-events`)
 
 Every generated event conforms to this standard JSON envelope:
 
@@ -197,7 +243,7 @@ Every generated event conforms to this standard JSON envelope:
 
 ---
 
-## 9. Project Directory Structure
+## 11. Project Directory Structure
 
 ```
 VitalSync/
@@ -208,7 +254,7 @@ VitalSync/
 │   └── config.toml                # Dark navy (#0A1128) and teal theme configuration
 ├── simulator/
 │   ├── __init__.py
-│   └── health_generator.py        # Physiological drift generator & 10 scenarios
+│   └── health_generator.py        # Physiological drift generator & 14 scenarios
 ├── detection/
 │   ├── __init__.py
 │   └── detection_rules.py         # 6-stage rule engine & activity normalization
@@ -237,19 +283,20 @@ VitalSync/
 
 ---
 
-## 10. Installation & Running Instructions
+## 12. Installation & Running Instructions
 
 ### Prerequisites
 - Python 3.10 or higher installed (`python --version` or `python3 --version`).
 - Git installed.
+- *(Optional for Phase 2)* Docker & Docker Compose for local Apache Kafka streaming.
 
 ---
 
-### Running on macOS (MacBook Air M2 / Intel)
+### Running on macOS / Linux
 
 1. **Clone the repository and enter the directory:**
    ```bash
-   git clone https://github.com/komal-004/VitalSync.git
+   git clone https://github.com/anishagupta120205-ui/VitalSync.git
    cd VitalSync
    ```
 
@@ -268,6 +315,8 @@ VitalSync/
 4. **Run the automated test suite:**
    ```bash
    python -m unittest discover tests -v
+   # or using pytest:
+   python -m pytest -v
    ```
 
 5. **Launch the dashboard:**
@@ -282,11 +331,14 @@ VitalSync/
 
 1. **Open PowerShell and navigate to the project directory:**
    ```powershell
-   cd "VitalSync"
+   git clone https://github.com/anishagupta120205-ui/VitalSync.git
+   cd VitalSync
    ```
 
-2. **Install dependencies:**
+2. **Create and activate a virtual environment, then install dependencies:**
    ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
 
@@ -302,16 +354,27 @@ VitalSync/
 
 ---
 
+### Running Phase 2 Local Kafka Pipeline (Optional)
+
+See [cloud/deploy_cloud.md](cloud/deploy_cloud.md) for complete Docker Kafka and AWS Lambda deployment instructions:
+```bash
+docker compose -f cloud/docker-compose.yml up -d
+python -m cloud.kafka_consumer
+python -m cloud.kafka_producer
+```
+
+---
+
 ### Running Live on the Web (Streamlit Cloud - 100% Free)
 
 1. Visit **[share.streamlit.io](https://share.streamlit.io)** and sign in with GitHub.
 2. Click **Create app**.
-3. Select your repository: `komal-004/VitalSync`, branch: `main`, main file: `app.py`.
+3. Select your repository: `anishagupta120205-ui/VitalSync`, branch: `main`, main file: `app.py`.
 4. Click **Deploy**. The app will be live on a public URL in 1–2 minutes.
 
 ---
 
-## 11. Faculty Demonstration Walkthrough
+## 13. Faculty Demonstration Walkthrough
 
 1. **Baseline Normal Operation:**
    - Launch the dashboard (`python -m streamlit run app.py`).
@@ -348,11 +411,11 @@ VitalSync/
 
 ---
 
-## 12. Implemented Features vs. Planned Roadmap
+## 14. Implemented Features vs. Planned Roadmap
 
 | Component | Status in Prototype v1 | Planned for Phase 2 |
 |---|---|---|
-| **Data Simulator** | ✅ Implemented (Brownian drift & 10 scenarios) | ESP32 / Physical BLE wearable sensor |
+| **Data Simulator** | ✅ Implemented (Brownian drift & 14 scenarios) | ESP32 / Physical BLE wearable sensor |
 | **Detection Engine** | ✅ Implemented (6-stage context-aware engine) | AWS Lambda serverless microservice |
 | **Alert Presentation** | ✅ Implemented (Color-coded KPI cards & banners) | Amazon SNS (SMS & Email notifications) |
 | **Time-Series Charts** | ✅ Implemented (4 dynamic Plotly charts) | Amazon CloudWatch / Grafana dashboard |
@@ -361,7 +424,7 @@ VitalSync/
 
 ---
 
-## 13. Limitations
+## 15. Limitations
 
 - **Simulated Telemetry:** Prototype v1 uses deterministic synthetic generation rather than physical medical hardware.
 - **In-Memory Streaming:** Events in v1 pass through internal Python queues rather than network socket brokers.
@@ -369,7 +432,7 @@ VitalSync/
 
 ---
 
-## 14. Safety & Medical Disclaimer
+## 16. Safety & Medical Disclaimer
 
 > [!IMPORTANT]
 > **Academic Demonstration Notice:**  
@@ -377,6 +440,15 @@ VitalSync/
 
 ---
 
-## 15. License
+## 17. Team Members
+
+| Name | Role | GitHub Profile |
+|---|---|---|
+| **Anisha Gupta** | Project Organization, Documentation & UI/Verification | [github.com/anishagupta120205-ui](https://github.com/anishagupta120205-ui) |
+| **Komal** | Core Architecture, Simulator, Detection Engine & Cloud Pipeline | [github.com/komal-004](https://github.com/komal-004) |
+
+---
+
+## 18. License
 
 This project is licensed under the MIT License — see the repository for details.
